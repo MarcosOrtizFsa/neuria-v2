@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Contracts\AutomationProvider;
 use App\Jobs\ExecuteAutomationRun;
+use App\Mail\AutomationContentGenerated;
 use App\Models\AutomationBudget;
 use App\Models\AutomationRate;
 use App\Models\AutomationTask;
@@ -18,6 +19,7 @@ use App\Services\Automation\AutomationHandlerRegistry;
 use App\Services\Automation\AutomationWorkflowService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
@@ -130,6 +132,45 @@ class AutomationPilotTest extends TestCase
         $this->assertDatabaseMissing('automation_ledger_entries', ['automation_run_id' => $run->id, 'type' => 'LIQUIDACION']);
     }
 
+    public function test_pending_review_policy_hides_content_from_api_and_queues_email_notification(): void
+    {
+        Mail::fake();
+        Queue::fake([ExecuteAutomationRun::class]);
+        [$client, $organization] = $this->client();
+        $this->commercialSetup($organization);
+        config(['services.openai.key' => 'test-key']);
+        $task = app(AutomationWorkflowService::class)->create([
+            ...$this->formData(),
+            'publication_policy' => 'PENDING_REVIEW',
+            'notification_email' => 'redaccion@example.com',
+        ], $client, $organization->id);
+        app(AutomationWorkflowService::class)->activate($task, $task->quotes()->firstOrFail());
+        $run = app(AutomationWorkflowService::class)->runNow($task, 'fa3305bd-86aa-438d-849b-4fac6ef4ed92');
+        $this->fakeProvider('CONTENT', str_repeat('a', 750));
+
+        app(AutomationExecutionService::class)->execute($run->id);
+
+        $draft = $run->fresh()->result->generatedDraft;
+        $this->assertSame('PENDIENTE_REVISION', $draft->status);
+        $this->assertNull($draft->available_at);
+        $this->assertDatabaseMissing('content_distribution_events', ['generated_draft_id' => $draft->id, 'event_type' => 'CONTENT_AVAILABLE']);
+        Mail::assertQueued(AutomationContentGenerated::class, fn (AutomationContentGenerated $mail): bool => $mail->hasTo('redaccion@example.com') && $mail->draft->is($draft));
+        (new AutomationContentGenerated($draft))->assertSeeInHtml('Nota económica')->assertSeeInHtml('Fuente');
+    }
+
+    public function test_invalid_notification_email_does_not_create_a_task(): void
+    {
+        [$client] = $this->client();
+
+        $response = $this->actingAs($client)->post(route('admin.piloto.store'), [
+            ...$this->formData(),
+            'notification_email' => 'correo-invalido',
+        ]);
+
+        $response->assertSessionHasErrors('notification_email');
+        $this->assertDatabaseCount('automation_tasks', 0);
+    }
+
     public function test_out_of_domain_sources_make_result_invalid_and_prevent_charge(): void
     {
         Queue::fake([ExecuteAutomationRun::class]);
@@ -171,7 +212,7 @@ class AutomationPilotTest extends TestCase
         $provider->shouldReceive('interpret')->once()->andReturn([...$this->formData(), 'capability_supported' => true, 'missing_fields' => ['domains'], 'domains' => [], 'destination' => 'MEDIA_API']);
         $this->app->instance(AutomationProvider::class, $provider);
 
-        $this->actingAs($client)->post(route('admin.piloto.interpret'), ['request_text' => 'Buscá noticias todos los días en ese medio y redactá una nota.', 'media_channel_id' => $this->mediaChannelId])->assertSessionHasErrors('request_text');
+        $this->actingAs($client)->post(route('admin.piloto.interpret'), ['request_text' => 'Buscá noticias todos los días en ese medio y redactá una nota.', 'media_channel_id' => $this->mediaChannelId, 'publication_policy' => 'AUTOMATIC'])->assertSessionHasErrors('request_text');
 
         $this->assertDatabaseCount('automation_tasks', 0);
     }
@@ -242,7 +283,7 @@ class AutomationPilotTest extends TestCase
             ? MediaChannel::query()->whereHas('mediaOutlet', fn ($query) => $query->where('organization_id', $organization->id))->value('id')
             : $this->mediaChannelId;
 
-        return ['media_channel_id' => $channelId, 'name' => 'Economía al mediodía', 'topic' => 'Noticias sobre economía argentina', 'instructions' => 'Priorizar novedades de las últimas horas.', 'editorial_approach' => 'Periodismo especializado y mirada crítica.', 'language' => 'es-AR', 'domains_text' => "argentina.gob.ar\nindec.gob.ar", 'domains' => ['argentina.gob.ar', 'indec.gob.ar'], 'frequency' => 'SELECTED_DAYS', 'days' => [1, 2, 3, 4, 5], 'time' => '12:00', 'timezone' => 'America/Argentina/Buenos_Aires', 'min_characters' => 700, 'max_characters' => 1000, 'no_news_policy' => 'NO_CONTENT'];
+        return ['media_channel_id' => $channelId, 'name' => 'Economía al mediodía', 'topic' => 'Noticias sobre economía argentina', 'instructions' => 'Priorizar novedades de las últimas horas.', 'editorial_approach' => 'Periodismo especializado y mirada crítica.', 'language' => 'es-AR', 'domains_text' => "argentina.gob.ar\nindec.gob.ar", 'domains' => ['argentina.gob.ar', 'indec.gob.ar'], 'frequency' => 'SELECTED_DAYS', 'days' => [1, 2, 3, 4, 5], 'time' => '12:00', 'timezone' => 'America/Argentina/Buenos_Aires', 'min_characters' => 700, 'max_characters' => 1000, 'no_news_policy' => 'NO_CONTENT', 'publication_policy' => 'AUTOMATIC', 'notification_email' => null];
     }
 
     private function createDestination(Organization $organization, User $user): void

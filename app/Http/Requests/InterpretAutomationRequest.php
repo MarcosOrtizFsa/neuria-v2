@@ -28,6 +28,15 @@ class InterpretAutomationRequest extends FormRequest
             'request_text' => ['required', 'string', 'min:20', 'max:10000'],
             'organization_id' => [Rule::requiredIf($this->user()?->role?->code !== 'CLIENTE'), 'nullable', 'integer', Rule::exists('organizations', 'id')->where('is_active', true)],
             'media_channel_id' => ['required', 'integer', Rule::exists('media_channels', 'id')->where('status', 'ACTIVO')->whereNull('deleted_at')],
+            'publication_policy' => ['required', Rule::in(['AUTOMATIC', 'PENDING_REVIEW'])],
+            'notification_email' => ['nullable', 'email:rfc', 'max:254'],
         ];
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $this->merge([
+            'notification_email' => filled($this->input('notification_email')) ? mb_strtolower(trim((string) $this->input('notification_email'))) : null,
+        ]);
     }
 }

@@ -71,6 +71,19 @@ class ContentAvailabilityTest extends TestCase
         $this->actingAs($client)->get(route('admin.contenidos.index'))->assertOk()->assertDontSee($draft->title);
     }
 
+    public function test_root_can_approve_pending_content_for_api_distribution(): void
+    {
+        [$root, $draft] = $this->draft();
+        app(ContentAvailabilityService::class)->validateAndPrepare($draft, false);
+
+        $this->actingAs($root)->post(route('admin.contenidos.publish', $draft), ['reason' => 'Revisión completada'])->assertRedirect();
+
+        $this->assertSame('DISPONIBLE', $draft->fresh()->status);
+        $this->assertNotNull($draft->fresh()->available_at);
+        $this->assertDatabaseHas('content_distribution_events', ['generated_draft_id' => $draft->id, 'event_type' => 'CONTENT_AVAILABLE']);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'PUBLICAR_CONTENIDO', 'auditable_id' => $draft->id]);
+    }
+
     public function test_client_cannot_change_availability_even_for_own_content(): void
     {
         [, $draft, $media] = $this->draft();

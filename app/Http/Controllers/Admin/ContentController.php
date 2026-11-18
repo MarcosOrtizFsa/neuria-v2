@@ -14,7 +14,7 @@ class ContentController extends Controller
     public function index(Request $request): View
     {
         Gate::authorize('viewAny', GeneratedDraft::class);
-        $filters = $request->validate(['q' => ['nullable', 'string', 'max:100'], 'status' => ['nullable', 'in:GENERANDO,DISPONIBLE,ERROR,SUSPENDIDO,RETIRADO'], 'media_outlet_id' => ['nullable', 'integer'], 'sort' => ['nullable', 'in:newest,oldest,title']]);
+        $filters = $request->validate(['q' => ['nullable', 'string', 'max:100'], 'status' => ['nullable', 'in:GENERANDO,PENDIENTE_REVISION,DISPONIBLE,ERROR,SUSPENDIDO,RETIRADO'], 'media_outlet_id' => ['nullable', 'integer'], 'sort' => ['nullable', 'in:newest,oldest,title']]);
         $query = GeneratedDraft::query()->with(['destination.mediaOutlet:id,name,organization_id', 'destination.mediaChannel:id,name,type', 'destination.newsRequest:id,title']);
 
         if ($request->user()->role?->code === 'CLIENTE') {

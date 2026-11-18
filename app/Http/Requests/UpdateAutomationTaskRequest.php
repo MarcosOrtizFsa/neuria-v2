@@ -37,11 +37,16 @@ class UpdateAutomationTaskRequest extends FormRequest
             'time' => ['required', 'date_format:H:i'], 'timezone' => ['required', 'timezone:all'],
             'min_characters' => ['required', 'integer', 'min:200', 'max:20000'], 'max_characters' => ['required', 'integer', 'gte:min_characters', 'max:30000'],
             'no_news_policy' => ['required', Rule::in(['NO_CONTENT'])],
+            'publication_policy' => ['required', Rule::in(['AUTOMATIC', 'PENDING_REVIEW'])],
+            'notification_email' => ['nullable', 'email:rfc', 'max:254'],
         ];
     }
 
     protected function prepareForValidation(): void
     {
-        $this->merge(['domains' => collect(preg_split('/[\r\n,]+/', (string) $this->input('domains_text')))->map(fn (string $domain) => trim($domain))->filter()->values()->all()]);
+        $this->merge([
+            'domains' => collect(preg_split('/[\r\n,]+/', (string) $this->input('domains_text')))->map(fn (string $domain) => trim($domain))->filter()->values()->all(),
+            'notification_email' => filled($this->input('notification_email')) ? mb_strtolower(trim((string) $this->input('notification_email'))) : null,
+        ]);
     }
 }

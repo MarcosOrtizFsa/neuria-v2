@@ -2,11 +2,13 @@
 
 namespace App\Services\Automation;
 
+use App\Mail\AutomationContentGenerated;
 use App\Models\AutomationResult;
 use App\Models\GeneratedDraft;
 use App\Models\MediaChannel;
 use App\Models\NewsRequest;
 use App\Services\ContentAvailabilityService;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 
 class AutomationContentPublisher
@@ -107,12 +109,20 @@ class AutomationContentPublisher
             'model' => $result->provider_metadata['model'] ?? null,
         ]);
 
-        if (! $this->availability->validateAndMakeAvailable($draft)) {
+        $publishAutomatically = ($configuration['publication_policy'] ?? 'AUTOMATIC') === 'AUTOMATIC';
+        if (! $this->availability->validateAndPrepare($draft, $publishAutomatically)) {
             throw new \DomainException('El contenido automático no superó la validación de distribución.');
         }
 
         $result->update(['generated_draft_id' => $draft->id]);
+        $draft = $draft->fresh(['destination.mediaOutlet', 'destination.mediaChannel', 'research.sources']);
 
-        return $draft->fresh();
+        if (filled($configuration['notification_email'] ?? null)) {
+            Mail::to($configuration['notification_email'])->send(
+                (new AutomationContentGenerated($draft))->afterCommit(),
+            );
+        }
+
+        return $draft;
     }
 }

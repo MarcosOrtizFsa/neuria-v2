@@ -49,6 +49,7 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
     Route::post('agencia/{newsRequest}/reintentar', [NewsRequestController::class, 'retry'])->name('agencia.retry')->middleware('throttle:5,1');
     Route::get('contenidos', [ContentController::class, 'index'])->name('contenidos.index');
     Route::get('contenidos/{content}', [ContentController::class, 'show'])->name('contenidos.show');
+    Route::post('contenidos/{content}/publicar', [ContentAvailabilityController::class, 'publish'])->name('contenidos.publish');
     Route::post('contenidos/{content}/suspender', [ContentAvailabilityController::class, 'suspend'])->name('contenidos.suspend');
     Route::post('contenidos/{content}/reactivar', [ContentAvailabilityController::class, 'reactivate'])->name('contenidos.reactivate');
     Route::post('contenidos/{content}/retirar', [ContentAvailabilityController::class, 'retire'])->name('contenidos.retire');

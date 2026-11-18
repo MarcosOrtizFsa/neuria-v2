@@ -12,6 +12,16 @@ use Illuminate\Support\Facades\Gate;
 
 class ContentAvailabilityController extends Controller
 {
+    public function publish(Request $request, GeneratedDraft $content, ContentAvailabilityService $availability, AuditService $audit): RedirectResponse
+    {
+        Gate::authorize('publish', $content);
+        $data = $request->validate(['reason' => ['nullable', 'string', 'max:1000']]);
+        $availability->publishPending($content, $request->user(), $data['reason'] ?? null);
+        $audit->record($request, 'PUBLICAR_CONTENIDO', 'CONTENIDOS', $content);
+
+        return back()->with('success', 'El contenido fue aprobado y ya está disponible para el medio cliente.');
+    }
+
     public function suspend(Request $request, GeneratedDraft $content, ContentAvailabilityService $availability, AuditService $audit): RedirectResponse
     {
         Gate::authorize('suspend', $content);

@@ -35,6 +35,8 @@ class AutomationConfigurationService
             'max_characters' => (int) $data['max_characters'],
             'destination' => 'NEURIA_PANEL',
             'no_news_policy' => $data['no_news_policy'] ?? 'NO_CONTENT',
+            'publication_policy' => $data['publication_policy'] ?? 'AUTOMATIC',
+            'notification_email' => filled($data['notification_email'] ?? null) ? mb_strtolower(trim((string) $data['notification_email'])) : null,
         ];
     }
 

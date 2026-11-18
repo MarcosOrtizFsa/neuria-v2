@@ -40,7 +40,12 @@ class ContentAvailabilityService
 
     public function validateAndMakeAvailable(GeneratedDraft $draft): bool
     {
-        return DB::transaction(function () use ($draft): bool {
+        return $this->validateAndPrepare($draft, true);
+    }
+
+    public function validateAndPrepare(GeneratedDraft $draft, bool $publishAutomatically): bool
+    {
+        return DB::transaction(function () use ($draft, $publishAutomatically): bool {
             $draft = GeneratedDraft::query()->lockForUpdate()->findOrFail($draft->id);
             if (in_array($draft->status, ['SUSPENDIDO', 'RETIRADO'], true)) {
                 return false;
@@ -54,10 +59,41 @@ class ContentAvailabilityService
                 return false;
             }
 
-            $draft->update(['generated_at' => $draft->generated_at ?? now(), 'available_at' => now(), 'suspended_at' => null, 'technical_error' => null]);
-            $this->transition($draft, 'DISPONIBLE', null, 'Validación técnica completada automáticamente.');
+            $targetStatus = $publishAutomatically ? 'DISPONIBLE' : 'PENDIENTE_REVISION';
+            $draft->update([
+                'generated_at' => $draft->generated_at ?? now(),
+                'available_at' => $publishAutomatically ? now() : null,
+                'suspended_at' => null,
+                'technical_error' => null,
+            ]);
+            $this->transition(
+                $draft,
+                $targetStatus,
+                null,
+                $publishAutomatically
+                    ? 'Validación técnica completada automáticamente.'
+                    : 'Validación técnica completada; pendiente de revisión administrativa.',
+            );
 
             return true;
+        });
+    }
+
+    public function publishPending(GeneratedDraft $draft, User $user, ?string $reason): void
+    {
+        DB::transaction(function () use ($draft, $user, $reason): void {
+            $draft = GeneratedDraft::query()->lockForUpdate()->findOrFail($draft->id);
+            if ($draft->status !== 'PENDIENTE_REVISION') {
+                throw new \DomainException("No se puede publicar un contenido en estado {$draft->status}.");
+            }
+
+            $errors = $this->validationErrors($draft);
+            if ($errors !== []) {
+                throw new \DomainException(implode(' ', $errors));
+            }
+
+            $draft->update(['available_at' => now(), 'technical_error' => null]);
+            $this->transition($draft, 'DISPONIBLE', $user, $reason ?: 'Contenido revisado y aprobado para distribución.');
         });
     }
 

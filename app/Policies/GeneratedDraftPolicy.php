@@ -22,6 +22,11 @@ class GeneratedDraftPolicy
         return $user->role?->code !== 'CLIENTE' && $user->hasPermission('CONTENIDOS.MODIFICAR') && $draft->status === 'DISPONIBLE';
     }
 
+    public function publish(User $user, GeneratedDraft $draft): bool
+    {
+        return $user->role?->code !== 'CLIENTE' && $user->hasPermission('CONTENIDOS.APROBAR') && $draft->status === 'PENDIENTE_REVISION';
+    }
+
     public function reactivate(User $user, GeneratedDraft $draft): bool
     {
         return $user->role?->code !== 'CLIENTE' && $user->hasPermission('CONTENIDOS.MODIFICAR') && $draft->status === 'SUSPENDIDO';
