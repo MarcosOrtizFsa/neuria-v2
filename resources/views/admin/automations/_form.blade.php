@@ -12,6 +12,49 @@
     </div>
 </div>
 <div class="card card-body mb-4">
+    <h2 class="h5">Imágenes</h2>
+    <p class="text-secondary">Definí cómo debe acompañarse visualmente cada nota. NEURIA conservará el origen, la licencia, la autoría y la atribución cuando utilice una imagen externa.</p>
+    <div class="row g-3">
+        <div class="col-md-6">
+            <label class="form-label" for="image_strategy">Estrategia de imagen * <x-form-help text="Híbrida prioriza imágenes autorizadas para hechos reales, genera una ilustración con IA para temas conceptuales y utiliza la imagen institucional como respaldo." /></label>
+            <select class="form-select" id="image_strategy" name="image_strategy" required>
+                @foreach(['AUTO_HYBRID' => 'Automática híbrida (recomendada)', 'AI_GENERATED' => 'Generar una ilustración con IA', 'LICENSED_SEARCH' => 'Buscar una imagen con licencia', 'MEDIA_DEFAULT' => 'Usar la imagen predeterminada del medio', 'NONE' => 'No adjuntar imagen'] as $key => $label)
+                    <option value="{{ $key }}" @selected(old('image_strategy', $values['image_strategy'] ?? 'AUTO_HYBRID') === $key)>{{ $label }}</option>
+                @endforeach
+            </select>
+            <div class="form-text">Las imágenes de IA se tratarán como ilustrativas, no como fotografías documentales.</div>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label" for="image_orientation">Orientación * <x-form-help text="Horizontal funciona mejor para portales de noticias; cuadrada para redes sociales; vertical para historias o piezas móviles." /></label>
+            <select class="form-select" id="image_orientation" name="image_orientation" required>
+                @foreach(['LANDSCAPE' => 'Horizontal', 'SQUARE' => 'Cuadrada', 'PORTRAIT' => 'Vertical'] as $key => $label)
+                    <option value="{{ $key }}" @selected(old('image_orientation', $values['image_orientation'] ?? 'LANDSCAPE') === $key)>{{ $label }}</option>
+                @endforeach
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label" for="image_review_policy">Revisión * <x-form-help text="La revisión obligatoria evita que una imagen inadecuada se entregue automáticamente. Seguir publicación aplica la misma política elegida para la nota." /></label>
+            <select class="form-select" id="image_review_policy" name="image_review_policy" required>
+                <option value="REQUIRED" @selected(old('image_review_policy', $values['image_review_policy'] ?? 'REQUIRED') === 'REQUIRED')>Revisión humana obligatoria</option>
+                <option value="FOLLOW_PUBLICATION" @selected(old('image_review_policy', $values['image_review_policy'] ?? 'REQUIRED') === 'FOLLOW_PUBLICATION')>Seguir política de publicación</option>
+            </select>
+        </div>
+        <div class="col-md-6">
+            <label class="form-label" for="image_fallback_policy">Si no se obtiene una imagen válida * <x-form-help text="La opción recomendada intenta usar la imagen institucional del medio y, si tampoco existe, deja el contenido pendiente para revisión." /></label>
+            <select class="form-select" id="image_fallback_policy" name="image_fallback_policy" required>
+                <option value="MEDIA_DEFAULT_THEN_REVIEW" @selected(old('image_fallback_policy', $values['image_fallback_policy'] ?? 'MEDIA_DEFAULT_THEN_REVIEW') === 'MEDIA_DEFAULT_THEN_REVIEW')>Imagen del medio; luego revisión (recomendada)</option>
+                <option value="PENDING_REVIEW" @selected(old('image_fallback_policy', $values['image_fallback_policy'] ?? 'MEDIA_DEFAULT_THEN_REVIEW') === 'PENDING_REVIEW')>Dejar pendiente para revisión</option>
+                <option value="NO_IMAGE" @selected(old('image_fallback_policy', $values['image_fallback_policy'] ?? 'MEDIA_DEFAULT_THEN_REVIEW') === 'NO_IMAGE')>Continuar sin imagen</option>
+            </select>
+        </div>
+        <div class="col-md-6">
+            <label class="form-label" for="image_style">Estilo e instrucciones visuales <x-form-help text="Indicaciones para la búsqueda o generación. Ejemplo: estilo institucional, colores sobrios, sin texto incrustado y sin representar personas identificables." /></label>
+            <textarea class="form-control" id="image_style" name="image_style" rows="3" maxlength="1000" placeholder="Estilo institucional, claro, sin texto incrustado...">{{ old('image_style', $values['image_style'] ?? '') }}</textarea>
+        </div>
+    </div>
+    <div class="alert alert-info mt-3 mb-0"><strong>Metadatos automáticos:</strong> la imagen se preparará con texto alternativo y epígrafe. Si proviene de Internet, también conservará URL, proveedor, autor, licencia, atribución y fecha de consulta.</div>
+</div>
+<div class="card card-body mb-4">
     <h2 class="h5">Programación</h2>
     <div class="row g-3">
         <div class="col-md-4"><label class="form-label" for="frequency">Frecuencia * <x-form-help text="Indica cada cuánto se evalúa la tarea. Días elegidos permite seleccionar varios días; Semanal utiliza el día seleccionado." /></label><select class="form-select" id="frequency" name="frequency" required>@foreach(['DAILY'=>'Todos los días','SELECTED_DAYS'=>'Días elegidos','WEEKLY'=>'Semanal'] as $key=>$label)<option value="{{ $key }}" @selected(old('frequency', $values['frequency'] ?? 'SELECTED_DAYS') === $key)>{{ $label }}</option>@endforeach</select></div>

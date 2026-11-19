@@ -33,6 +33,11 @@ class AutomationInterpretationController extends Controller
         $data['media_channel_id'] = $request->validated('media_channel_id');
         $data['publication_policy'] = $request->validated('publication_policy');
         $data['notification_email'] = $request->validated('notification_email');
+        $data['image_strategy'] = $request->validated('image_strategy');
+        $data['image_orientation'] = $request->validated('image_orientation');
+        $data['image_review_policy'] = $request->validated('image_review_policy');
+        $data['image_fallback_policy'] = $request->validated('image_fallback_policy');
+        $data['image_style'] = $request->validated('image_style');
         $organizationId = $request->user()->role?->code === 'CLIENTE' ? (int) $request->user()->organization_id : (int) $request->validated('organization_id');
         try {
             $task = $workflow->create($data, $request->user(), $organizationId, $request->validated('request_text'));

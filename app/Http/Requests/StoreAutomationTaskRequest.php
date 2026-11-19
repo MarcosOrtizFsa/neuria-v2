@@ -37,6 +37,11 @@ class StoreAutomationTaskRequest extends FormRequest
             'no_news_policy' => ['required', Rule::in(['NO_CONTENT'])],
             'publication_policy' => ['required', Rule::in(['AUTOMATIC', 'PENDING_REVIEW'])],
             'notification_email' => ['nullable', 'email:rfc', 'max:254'],
+            'image_strategy' => ['required', Rule::in(['AUTO_HYBRID', 'AI_GENERATED', 'LICENSED_SEARCH', 'MEDIA_DEFAULT', 'NONE'])],
+            'image_orientation' => ['required', Rule::in(['LANDSCAPE', 'SQUARE', 'PORTRAIT'])],
+            'image_review_policy' => ['required', Rule::in(['REQUIRED', 'FOLLOW_PUBLICATION'])],
+            'image_fallback_policy' => ['required', Rule::in(['MEDIA_DEFAULT_THEN_REVIEW', 'PENDING_REVIEW', 'NO_IMAGE'])],
+            'image_style' => ['nullable', 'string', 'max:1000'],
         ];
     }
 
@@ -45,6 +50,7 @@ class StoreAutomationTaskRequest extends FormRequest
         $this->merge([
             'domains' => collect(preg_split('/[\r\n,]+/', (string) $this->input('domains_text')))->map(fn (string $domain) => trim($domain))->filter()->values()->all(),
             'notification_email' => filled($this->input('notification_email')) ? mb_strtolower(trim((string) $this->input('notification_email'))) : null,
+            'image_style' => filled($this->input('image_style')) ? trim((string) $this->input('image_style')) : null,
         ]);
     }
 }

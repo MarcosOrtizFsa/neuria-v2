@@ -37,6 +37,11 @@ class AutomationConfigurationService
             'no_news_policy' => $data['no_news_policy'] ?? 'NO_CONTENT',
             'publication_policy' => $data['publication_policy'] ?? 'AUTOMATIC',
             'notification_email' => filled($data['notification_email'] ?? null) ? mb_strtolower(trim((string) $data['notification_email'])) : null,
+            'image_strategy' => $data['image_strategy'] ?? 'AUTO_HYBRID',
+            'image_orientation' => $data['image_orientation'] ?? 'LANDSCAPE',
+            'image_review_policy' => $data['image_review_policy'] ?? 'REQUIRED',
+            'image_fallback_policy' => $data['image_fallback_policy'] ?? 'MEDIA_DEFAULT_THEN_REVIEW',
+            'image_style' => filled($data['image_style'] ?? null) ? trim((string) $data['image_style']) : null,
         ];
     }
 

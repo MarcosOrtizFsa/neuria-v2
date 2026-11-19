@@ -171,6 +171,43 @@ class AutomationPilotTest extends TestCase
         $this->assertDatabaseCount('automation_tasks', 0);
     }
 
+    public function test_image_policy_is_saved_in_the_immutable_task_version(): void
+    {
+        [$client, $organization] = $this->client();
+        $this->commercialSetup($organization);
+
+        $response = $this->actingAs($client)->post(route('admin.piloto.store'), [
+            ...$this->formData(),
+            'image_strategy' => 'LICENSED_SEARCH',
+            'image_orientation' => 'SQUARE',
+            'image_review_policy' => 'FOLLOW_PUBLICATION',
+            'image_fallback_policy' => 'PENDING_REVIEW',
+            'image_style' => 'Fotografía institucional sin texto incrustado.',
+        ]);
+
+        $task = AutomationTask::firstOrFail();
+        $configuration = $task->versions()->firstOrFail()->configuration;
+        $response->assertRedirect(route('admin.piloto.show', $task));
+        $this->assertSame('LICENSED_SEARCH', $configuration['image_strategy']);
+        $this->assertSame('SQUARE', $configuration['image_orientation']);
+        $this->assertSame('FOLLOW_PUBLICATION', $configuration['image_review_policy']);
+        $this->assertSame('PENDING_REVIEW', $configuration['image_fallback_policy']);
+        $this->assertSame('Fotografía institucional sin texto incrustado.', $configuration['image_style']);
+    }
+
+    public function test_invalid_image_strategy_does_not_create_a_task(): void
+    {
+        [$client] = $this->client();
+
+        $response = $this->actingAs($client)->post(route('admin.piloto.store'), [
+            ...$this->formData(),
+            'image_strategy' => 'DESCARGAR_DE_CUALQUIER_SITIO',
+        ]);
+
+        $response->assertSessionHasErrors('image_strategy');
+        $this->assertDatabaseCount('automation_tasks', 0);
+    }
+
     public function test_out_of_domain_sources_make_result_invalid_and_prevent_charge(): void
     {
         Queue::fake([ExecuteAutomationRun::class]);
@@ -212,7 +249,7 @@ class AutomationPilotTest extends TestCase
         $provider->shouldReceive('interpret')->once()->andReturn([...$this->formData(), 'capability_supported' => true, 'missing_fields' => ['domains'], 'domains' => [], 'destination' => 'MEDIA_API']);
         $this->app->instance(AutomationProvider::class, $provider);
 
-        $this->actingAs($client)->post(route('admin.piloto.interpret'), ['request_text' => 'Buscá noticias todos los días en ese medio y redactá una nota.', 'media_channel_id' => $this->mediaChannelId, 'publication_policy' => 'AUTOMATIC'])->assertSessionHasErrors('request_text');
+        $this->actingAs($client)->post(route('admin.piloto.interpret'), ['request_text' => 'Buscá noticias todos los días en ese medio y redactá una nota.', 'media_channel_id' => $this->mediaChannelId, 'publication_policy' => 'AUTOMATIC', 'image_strategy' => 'AUTO_HYBRID', 'image_orientation' => 'LANDSCAPE', 'image_review_policy' => 'REQUIRED', 'image_fallback_policy' => 'MEDIA_DEFAULT_THEN_REVIEW'])->assertSessionHasErrors('request_text');
 
         $this->assertDatabaseCount('automation_tasks', 0);
     }
@@ -283,7 +320,7 @@ class AutomationPilotTest extends TestCase
             ? MediaChannel::query()->whereHas('mediaOutlet', fn ($query) => $query->where('organization_id', $organization->id))->value('id')
             : $this->mediaChannelId;
 
-        return ['media_channel_id' => $channelId, 'name' => 'Economía al mediodía', 'topic' => 'Noticias sobre economía argentina', 'instructions' => 'Priorizar novedades de las últimas horas.', 'editorial_approach' => 'Periodismo especializado y mirada crítica.', 'language' => 'es-AR', 'domains_text' => "argentina.gob.ar\nindec.gob.ar", 'domains' => ['argentina.gob.ar', 'indec.gob.ar'], 'frequency' => 'SELECTED_DAYS', 'days' => [1, 2, 3, 4, 5], 'time' => '12:00', 'timezone' => 'America/Argentina/Buenos_Aires', 'min_characters' => 700, 'max_characters' => 1000, 'no_news_policy' => 'NO_CONTENT', 'publication_policy' => 'AUTOMATIC', 'notification_email' => null];
+        return ['media_channel_id' => $channelId, 'name' => 'Economía al mediodía', 'topic' => 'Noticias sobre economía argentina', 'instructions' => 'Priorizar novedades de las últimas horas.', 'editorial_approach' => 'Periodismo especializado y mirada crítica.', 'language' => 'es-AR', 'domains_text' => "argentina.gob.ar\nindec.gob.ar", 'domains' => ['argentina.gob.ar', 'indec.gob.ar'], 'frequency' => 'SELECTED_DAYS', 'days' => [1, 2, 3, 4, 5], 'time' => '12:00', 'timezone' => 'America/Argentina/Buenos_Aires', 'min_characters' => 700, 'max_characters' => 1000, 'no_news_policy' => 'NO_CONTENT', 'publication_policy' => 'AUTOMATIC', 'notification_email' => null, 'image_strategy' => 'AUTO_HYBRID', 'image_orientation' => 'LANDSCAPE', 'image_review_policy' => 'REQUIRED', 'image_fallback_policy' => 'MEDIA_DEFAULT_THEN_REVIEW', 'image_style' => null];
     }
 
     private function createDestination(Organization $organization, User $user): void
