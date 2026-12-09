@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\GeneratedDraft;
 use App\Models\User;
+use App\Support\EditorialProfileOptions;
 use Illuminate\Support\Facades\DB;
 
 class ContentAvailabilityService
@@ -28,7 +29,10 @@ class ContentAvailabilityService
         if (blank($draft->title) || blank($draft->body) || blank($draft->summary)) {
             $errors[] = 'Faltan campos obligatorios del contenido.';
         }
-        if ($draft->research?->newsRequest?->web_search_enabled && $draft->research->sources->isEmpty()) {
+        $researchPolicy = $draft->editorialProfileVersion?->configuration['production']['research_policy'] ?? null;
+        $sourcesAreRequired = $researchPolicy === EditorialProfileOptions::RESEARCH_SOURCES_REQUIRED
+            || ($researchPolicy === null && $draft->research?->newsRequest?->web_search_enabled);
+        if ($sourcesAreRequired && $draft->research->sources->isEmpty()) {
             $errors[] = 'La investigación web no contiene fuentes registradas.';
         }
         if (! is_array($draft->tags) || ! is_array($draft->source_references) || ! is_array($draft->editorial_warnings)) {

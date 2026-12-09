@@ -15,6 +15,7 @@ use App\Services\ContentAvailabilityService;
 use App\Services\NewsWorkflowService;
 use App\Services\OpenAIContentGenerationService;
 use App\Services\OpenAIResearchService;
+use App\Support\EditorialProfileOptions;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -80,13 +81,61 @@ class NewsAgencyWorkflowTest extends TestCase
         Http::assertSent(fn (Request $sent): bool => $sent->url() === 'https://api.openai.com/v1/responses' && $sent->hasHeader('Authorization') && ! str_contains($sent->body(), 'nria_'));
     }
 
-    private function destination(): array
+    public function test_automatic_policy_searches_web_and_sends_editorial_location(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake(['https://api.openai.com/v1/responses' => Http::response($this->openAIResponse('resp_location', $this->researchData()))]);
+        [$root, $channel] = $this->destination([
+            'identity' => ['country' => 'Argentina', 'province' => 'Formosa', 'locality' => 'Formosa Capital'],
+            'production' => ['research_policy' => EditorialProfileOptions::RESEARCH_AUTOMATIC],
+        ]);
+        $newsRequest = NewsRequest::create(['requested_by' => $root->id, 'title' => 'Clima local', 'priority' => 'NORMAL', 'web_search_enabled' => false, 'status' => 'PENDIENTE']);
+        $newsRequest->destinations()->create([
+            'media_outlet_id' => $channel->media_outlet_id,
+            'media_channel_id' => $channel->id,
+            'editorial_profile_version_id' => $channel->mediaOutlet->editorialProfile->versions()->value('id'),
+            'status' => 'PENDIENTE',
+        ]);
+
+        app(OpenAIResearchService::class)->research($newsRequest);
+
+        Http::assertSent(function (Request $request): bool {
+            $input = json_decode($request->data()['input'], true, flags: JSON_THROW_ON_ERROR);
+
+            return $request->data()['tools'][0]['type'] === 'web_search'
+                && $input['editorial_profiles'][0]['identity']['province'] === 'Formosa';
+        });
+    }
+
+    public function test_context_only_policy_does_not_enable_web_search(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake(['https://api.openai.com/v1/responses' => Http::response($this->openAIResponse('resp_context', $this->researchData()))]);
+        [$root, $channel] = $this->destination([
+            'identity' => ['country' => 'Argentina'],
+            'production' => ['research_policy' => EditorialProfileOptions::RESEARCH_CONTEXT_ONLY],
+        ]);
+        $newsRequest = NewsRequest::create(['requested_by' => $root->id, 'title' => 'Texto institucional', 'context' => 'Contexto suficiente.', 'priority' => 'NORMAL', 'web_search_enabled' => true, 'status' => 'PENDIENTE']);
+        $newsRequest->destinations()->create([
+            'media_outlet_id' => $channel->media_outlet_id,
+            'media_channel_id' => $channel->id,
+            'editorial_profile_version_id' => $channel->mediaOutlet->editorialProfile->versions()->value('id'),
+            'status' => 'PENDIENTE',
+        ]);
+
+        app(OpenAIResearchService::class)->research($newsRequest);
+
+        Http::assertSent(fn (Request $request): bool => ! array_key_exists('tools', $request->data()));
+    }
+
+    /** @param array<string, mixed>|null $configuration */
+    private function destination(?array $configuration = null): array
     {
         $root = User::factory()->for(Role::factory()->create(['code' => 'ROOT']))->create();
         $media = MediaOutlet::factory()->create(['status' => 'ACTIVO']);
         $channel = MediaChannel::factory()->for($media)->create(['status' => 'ACTIVO']);
         $profile = EditorialProfile::create(['media_outlet_id' => $media->id, 'name' => 'Editorial de prueba', 'language' => 'es-AR', 'identity' => ['tone' => 'claro'], 'production' => [], 'sources_config' => [], 'restrictions' => [], 'current_version' => 1]);
-        $profile->versions()->create(['user_id' => $root->id, 'version' => 1, 'configuration' => ['identity' => ['tone' => 'claro']]]);
+        $profile->versions()->create(['user_id' => $root->id, 'version' => 1, 'configuration' => $configuration ?? ['identity' => ['tone' => 'claro']]]);
 
         return [$root, $channel];
     }

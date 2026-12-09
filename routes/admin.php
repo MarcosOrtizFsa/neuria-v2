@@ -10,6 +10,8 @@ use App\Http\Controllers\Admin\AutomationTaskController;
 use App\Http\Controllers\Admin\ClientRequestConsumptionController;
 use App\Http\Controllers\Admin\ContentAvailabilityController;
 use App\Http\Controllers\Admin\ContentController;
+use App\Http\Controllers\Admin\EditorialBriefController;
+use App\Http\Controllers\Admin\EditorialBriefMediaController;
 use App\Http\Controllers\Admin\EditorialProfileController;
 use App\Http\Controllers\Admin\EditorialProfileReportController;
 use App\Http\Controllers\Admin\EditorialSourceController;
@@ -20,6 +22,7 @@ use App\Http\Controllers\Admin\NewsRequestController;
 use App\Http\Controllers\Admin\OrganizationController;
 use App\Http\Controllers\Admin\OrganizationPlanController;
 use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\Admin\WritingStyleController;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route;
 
@@ -47,6 +50,21 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
     Route::post('agencia', [NewsRequestController::class, 'store'])->name('agencia.store')->middleware('throttle:10,1');
     Route::get('agencia/{newsRequest}', [NewsRequestController::class, 'show'])->name('agencia.show');
     Route::post('agencia/{newsRequest}/reintentar', [NewsRequestController::class, 'retry'])->name('agencia.retry')->middleware('throttle:5,1');
+    Route::prefix('redaccion')->name('redaccion.')->middleware('permission:REDACCION.VER')->group(function (): void {
+        Route::get('/', [EditorialBriefController::class, 'index'])->name('index');
+        Route::get('nueva', [EditorialBriefController::class, 'create'])->name('create')->middleware('permission:REDACCION.ALTA');
+        Route::post('/', [EditorialBriefController::class, 'store'])->name('store')->middleware(['permission:REDACCION.ALTA', 'throttle:10,1']);
+        Route::get('estilos', [WritingStyleController::class, 'index'])->name('styles.index')->middleware('permission:REDACCION.CONFIGURAR');
+        Route::post('estilos', [WritingStyleController::class, 'store'])->name('styles.store')->middleware('permission:REDACCION.CONFIGURAR');
+        Route::delete('estilos/{writingStyle}', [WritingStyleController::class, 'destroy'])->name('styles.destroy')->middleware('permission:REDACCION.CONFIGURAR');
+        Route::get('{editorialBrief}', [EditorialBriefController::class, 'show'])->name('show');
+        Route::put('{editorialBrief}', [EditorialBriefController::class, 'update'])->name('update')->middleware('permission:REDACCION.MODIFICAR');
+        Route::delete('{editorialBrief}', [EditorialBriefController::class, 'destroy'])->name('destroy')->middleware('permission:REDACCION.BAJA');
+        Route::post('{editorialBrief}/reprocesar', [EditorialBriefController::class, 'retry'])->name('retry')->middleware(['permission:REDACCION.MODIFICAR', 'throttle:5,1']);
+        Route::get('{editorialBrief}/medios', [EditorialBriefMediaController::class, 'index'])->name('media.index');
+        Route::get('{editorialBrief}/medios/{editorialBriefMedia}/editar', [EditorialBriefMediaController::class, 'edit'])->name('media.edit')->middleware('permission:REDACCION.MODIFICAR');
+        Route::put('{editorialBrief}/medios/{editorialBriefMedia}', [EditorialBriefMediaController::class, 'update'])->name('media.update')->middleware('permission:REDACCION.MODIFICAR');
+    });
     Route::get('contenidos', [ContentController::class, 'index'])->name('contenidos.index');
     Route::get('contenidos/{content}', [ContentController::class, 'show'])->name('contenidos.show');
     Route::post('contenidos/{content}/publicar', [ContentAvailabilityController::class, 'publish'])->name('contenidos.publish');

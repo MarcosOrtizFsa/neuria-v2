@@ -12,6 +12,7 @@ use App\Models\Role;
 use App\Models\User;
 use App\Services\ContentAvailabilityService;
 use App\Services\ContentDistributionQuery;
+use App\Support\EditorialProfileOptions;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -34,13 +35,24 @@ class ContentAvailabilityTest extends TestCase
 
     public function test_missing_web_sources_blocks_automatic_availability(): void
     {
-        [, $draft] = $this->draft(withSource: false);
+        [, $draft] = $this->draft(withSource: false, researchPolicy: EditorialProfileOptions::RESEARCH_SOURCES_REQUIRED);
 
         $available = app(ContentAvailabilityService::class)->validateAndMakeAvailable($draft);
 
         $this->assertFalse($available);
         $this->assertSame('ERROR', $draft->fresh()->status);
         $this->assertStringContainsString('fuentes', $draft->fresh()->technical_error);
+    }
+
+    public function test_automatic_research_policy_allows_useful_content_without_registered_sources(): void
+    {
+        [, $draft] = $this->draft(withSource: false, researchPolicy: EditorialProfileOptions::RESEARCH_AUTOMATIC);
+
+        $available = app(ContentAvailabilityService::class)->validateAndMakeAvailable($draft);
+
+        $this->assertTrue($available);
+        $this->assertSame('DISPONIBLE', $draft->fresh()->status);
+        $this->assertNull($draft->fresh()->technical_error);
     }
 
     public function test_authorized_user_can_suspend_reactivate_and_permanently_retire_content(): void
@@ -121,14 +133,14 @@ class ContentAvailabilityTest extends TestCase
         $this->assertSame($ownDraft->id, $results->first()->id);
     }
 
-    private function draft(bool $withSource = true): array
+    private function draft(bool $withSource = true, ?string $researchPolicy = null): array
     {
         $rootRole = Role::firstOrCreate(['code' => 'ROOT'], ['name' => 'ROOT']);
         $root = User::factory()->for($rootRole)->create();
         $media = MediaOutlet::factory()->create(['status' => 'ACTIVO']);
         $channel = MediaChannel::factory()->for($media)->create(['status' => 'ACTIVO']);
         $profile = EditorialProfile::create(['media_outlet_id' => $media->id, 'name' => 'Perfil', 'language' => 'es-AR', 'identity' => [], 'production' => [], 'sources_config' => [], 'restrictions' => [], 'current_version' => 1]);
-        $version = $profile->versions()->create(['user_id' => $root->id, 'version' => 1, 'configuration' => ['identity' => ['tone' => 'claro']]]);
+        $version = $profile->versions()->create(['user_id' => $root->id, 'version' => 1, 'configuration' => ['identity' => ['tone' => 'claro'], 'production' => array_filter(['research_policy' => $researchPolicy])]]);
         $request = NewsRequest::create(['requested_by' => $root->id, 'title' => 'Solicitud', 'priority' => 'NORMAL', 'web_search_enabled' => true, 'status' => 'GENERANDO']);
         $destination = $request->destinations()->create(['media_outlet_id' => $media->id, 'media_channel_id' => $channel->id, 'editorial_profile_version_id' => $version->id, 'status' => 'GENERANDO']);
         $research = $request->researches()->create(['version' => 1, 'status' => 'COMPLETADA', 'result' => ['summary' => 'Investigación']]);

@@ -22,6 +22,9 @@
             @can('viewAny', App\Models\NewsRequest::class)
                 <a class="nav-link" href="{{ route('admin.agencia.index') }}">Agencia de Noticias</a>
             @endcan
+            @if(auth()->user()->hasPermission('REDACCION.VER'))
+                <a class="nav-link" href="{{ route('admin.redaccion.index') }}">Redacción</a>
+            @endif
             @can('viewAny', App\Models\GeneratedDraft::class)
                 <a class="nav-link" href="{{ route('admin.contenidos.index') }}">Contenidos</a>
             @endcan

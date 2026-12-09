@@ -26,6 +26,8 @@ class RolePermissionSeeder extends Seeder
         $client = Role::where('code', 'CLIENTE')->firstOrFail();
         $client->permissions()->sync(Permission::where('code', 'INICIO.VER')->pluck('id'));
         $manager->permissions()->syncWithoutDetaching(Permission::where('code', 'like', 'PILOTO_AUTOMATICO.%')->pluck('id'));
+        $manager->permissions()->syncWithoutDetaching(Permission::where('code', 'like', 'REDACCION.%')->pluck('id'));
         $admin->permissions()->syncWithoutDetaching(Permission::whereIn('code', ['PILOTO_AUTOMATICO.VER', 'PILOTO_AUTOMATICO.ALTA', 'PILOTO_AUTOMATICO.MODIFICAR', 'PILOTO_AUTOMATICO.ACTIVAR', 'PILOTO_AUTOMATICO.PAUSAR', 'PILOTO_AUTOMATICO.ARCHIVAR', 'PILOTO_AUTOMATICO.EJECUTAR'])->pluck('id'));
+        $admin->permissions()->syncWithoutDetaching(Permission::whereIn('code', ['REDACCION.VER', 'REDACCION.ALTA', 'REDACCION.MODIFICAR'])->pluck('id'));
     }
 }

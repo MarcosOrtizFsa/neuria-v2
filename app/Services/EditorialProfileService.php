@@ -15,7 +15,19 @@ class EditorialProfileService
         return DB::transaction(function () use ($mediaOutlet, $user, $data): EditorialProfile {
             $profile = EditorialProfile::whereBelongsTo($mediaOutlet)->lockForUpdate()->first();
             $nextVersion = ($profile?->current_version ?? 0) + 1;
-            $attributes = Arr::except($data, ['change_note']);
+            $attributes = array_replace(
+                [
+                    'name' => $mediaOutlet->name,
+                    'language' => 'es-AR',
+                    'identity' => [],
+                    'production' => [],
+                    'sources_config' => [],
+                    'restrictions' => [],
+                    'additional_instructions' => null,
+                ],
+                $profile?->only(['name', 'language', 'identity', 'production', 'sources_config', 'restrictions', 'additional_instructions']) ?? [],
+                Arr::except($data, ['change_note']),
+            );
             $attributes['current_version'] = $nextVersion;
             $profile = EditorialProfile::updateOrCreate(['media_outlet_id' => $mediaOutlet->id], $attributes);
             $profile->versions()->create(['user_id' => $user->id, 'version' => $nextVersion, 'configuration' => $profile->only(['name', 'language', 'identity', 'production', 'sources_config', 'restrictions', 'additional_instructions']), 'change_note' => $data['change_note'] ?? null]);

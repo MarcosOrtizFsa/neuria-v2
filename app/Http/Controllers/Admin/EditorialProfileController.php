@@ -57,11 +57,14 @@ class EditorialProfileController extends Controller
     private function clientData(?EditorialProfile $current, array $submitted): array
     {
         $base = $current?->only(['name', 'language', 'identity', 'production', 'sources_config', 'restrictions', 'additional_instructions']) ?? ['name' => $submitted['name'], 'language' => $submitted['language'], 'identity' => [], 'production' => [], 'sources_config' => [], 'restrictions' => [], 'additional_instructions' => null];
-        foreach (['audience', 'tone', 'style', 'preferred_vocabulary'] as $key) {
+        $base['name'] = $submitted['name'];
+        $base['language'] = $submitted['language'];
+        foreach (['country', 'province', 'locality', 'audience', 'tones', 'styles', 'tone', 'style', 'preferred_vocabulary'] as $key) {
             $base['identity'][$key] = $submitted['identity'][$key] ?? null;
-        } foreach (['preferred_length', 'output_format'] as $key) {
+        }
+        foreach (['content_types', 'research_policy', 'prioritize_official_sources', 'allow_reliable_non_official_sources', 'fallback_to_general_content', 'preferred_length', 'title_structure', 'summary_style', 'body_structure', 'use_subtitles', 'quote_preferences', 'output_format'] as $key) {
             $base['production'][$key] = $submitted['production'][$key] ?? null;
-        } $base['sources_config']['preferred'] = $submitted['sources_config']['preferred'] ?? null;
+        }
         $base['additional_instructions'] = $submitted['additional_instructions'] ?? null;
         $base['change_note'] = $submitted['change_note'] ?? null;
 

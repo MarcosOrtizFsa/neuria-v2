@@ -13,8 +13,13 @@ class EditorialProfileWordReport
 {
     /** @var array<string, string> */
     private const IDENTITY_FIELDS = [
+        'country' => 'País',
+        'province' => 'Provincia o región',
+        'locality' => 'Ciudad o localidad',
         'audience' => 'Público destinatario',
         'focus' => 'Enfoque editorial',
+        'tones' => 'Tonos de comunicación',
+        'styles' => 'Estilos periodísticos',
         'tone' => 'Tono de comunicación',
         'style' => 'Estilo periodístico',
         'preferred_vocabulary' => 'Vocabulario preferido',
@@ -23,6 +28,11 @@ class EditorialProfileWordReport
 
     /** @var array<string, string> */
     private const PRODUCTION_FIELDS = [
+        'content_types' => 'Tipos de contenido',
+        'research_policy' => 'Política de investigación',
+        'prioritize_official_sources' => 'Priorizar fuentes oficiales',
+        'allow_reliable_non_official_sources' => 'Permitir fuentes periodísticas confiables',
+        'fallback_to_general_content' => 'Crear contenido general si no hay novedades',
         'preferred_length' => 'Extensión preferida',
         'title_structure' => 'Estructura del título',
         'summary_style' => 'Estilo de bajada',
