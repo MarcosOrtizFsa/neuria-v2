@@ -20,12 +20,49 @@ class PhaseThreeTest extends TestCase
     public function test_root_can_create_a_media_outlet_and_operation_is_audited(): void
     {
         $root = $this->root();
-        $organization = Organization::factory()->create();
+        $organization = Organization::factory()->create([
+            'contact_email' => 'contacto@organizacion.test',
+            'phone' => '+54 370 4000000',
+        ]);
         $response = $this->actingAs($root)->post(route('admin.medios.store'), $this->mediaData($organization));
         $media = MediaOutlet::firstOrFail();
         $response->assertRedirect(route('admin.medios.show', $media));
-        $this->assertDatabaseHas('media_outlets', ['organization_id' => $organization->id, 'name' => 'Diario Prueba']);
+        $this->assertDatabaseHas('media_outlets', [
+            'organization_id' => $organization->id,
+            'name' => 'Diario Prueba',
+            'main_url' => 'https://diario-prueba.test',
+            'public_identifier' => 'diario-prueba',
+            'contact_email' => 'contacto@organizacion.test',
+            'contact_phone' => '+54 370 4000000',
+            'type' => 'PORTAL_NOTICIAS',
+            'status' => 'ACTIVO',
+        ]);
         $this->assertDatabaseHas('audit_logs', ['action' => 'CREAR', 'module' => 'MEDIOS', 'auditable_id' => $media->id]);
+    }
+
+    public function test_root_can_toggle_a_media_outlet_between_active_and_suspended(): void
+    {
+        $root = $this->root();
+        $media = MediaOutlet::factory()->create(['status' => 'ACTIVO']);
+
+        $this->actingAs($root)->patch(route('admin.medios.toggle-status', $media))->assertRedirect();
+        $this->assertSame('SUSPENDIDO', $media->fresh()->status);
+
+        $this->actingAs($root)->patch(route('admin.medios.toggle-status', $media))->assertRedirect();
+        $this->assertSame('ACTIVO', $media->fresh()->status);
+        $this->assertDatabaseCount('audit_logs', 2);
+    }
+
+    public function test_client_cannot_toggle_a_media_outlet_status(): void
+    {
+        $organization = Organization::factory()->create();
+        $media = MediaOutlet::factory()->for($organization)->create(['status' => 'ACTIVO']);
+
+        $this->actingAs($this->client($organization))
+            ->patch(route('admin.medios.toggle-status', $media))
+            ->assertForbidden();
+
+        $this->assertSame('ACTIVO', $media->fresh()->status);
     }
 
     public function test_client_only_lists_and_views_media_from_its_organization(): void
@@ -133,7 +170,11 @@ class PhaseThreeTest extends TestCase
 
     private function mediaData(Organization $organization): array
     {
-        return ['organization_id' => $organization->id, 'name' => 'Diario Prueba', 'public_identifier' => 'diario-prueba', 'type' => 'PORTAL_NOTICIAS', 'status' => 'ACTIVO'];
+        return [
+            'organization_id' => $organization->id,
+            'name' => 'Diario Prueba',
+            'main_url' => 'https://diario-prueba.test',
+        ];
     }
 
     private function editorialData(string $tone): array

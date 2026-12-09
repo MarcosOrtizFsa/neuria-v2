@@ -33,6 +33,7 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
     Route::resource('organizaciones', OrganizationController::class)->parameters(['organizaciones' => 'organization'])->middleware('permission:USUARIOS.VER');
     Route::get('organizaciones/{organization}/plan', [OrganizationPlanController::class, 'edit'])->name('organizaciones.plan.edit');
     Route::put('organizaciones/{organization}/plan', [OrganizationPlanController::class, 'update'])->name('organizaciones.plan.update');
+    Route::patch('medios/{mediaOutlet}/estado', [MediaOutletController::class, 'toggleStatus'])->name('medios.toggle-status');
     Route::resource('medios', MediaOutletController::class)->parameters(['medios' => 'mediaOutlet']);
     Route::resource('medios.canales', MediaChannelController::class)->parameters(['medios' => 'mediaOutlet', 'canales' => 'mediaChannel']);
     Route::get('medios/{mediaOutlet}/credenciales/create', [MediaApiCredentialController::class, 'create'])->name('medios.credenciales.create');

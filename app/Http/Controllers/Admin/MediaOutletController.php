@@ -11,6 +11,7 @@ use App\Services\AuditService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class MediaOutletController extends Controller
@@ -47,7 +48,17 @@ class MediaOutletController extends Controller
      */
     public function store(StoreMediaOutletRequest $request, AuditService $audit): RedirectResponse
     {
-        $mediaOutlet = MediaOutlet::create($request->validated());
+        $data = $request->validated();
+        $organization = Organization::findOrFail($data['organization_id']);
+        $mediaOutlet = MediaOutlet::create([
+            ...$data,
+            'trade_name' => null,
+            'public_identifier' => $this->uniquePublicIdentifier($data['name']),
+            'contact_email' => $organization->contact_email,
+            'contact_phone' => $organization->phone,
+            'type' => 'PORTAL_NOTICIAS',
+            'status' => 'ACTIVO',
+        ]);
         $audit->record($request, 'CREAR', 'MEDIOS', $mediaOutlet);
 
         return redirect()->route('admin.medios.show', $mediaOutlet)->with('success', 'Medio creado.');
@@ -82,10 +93,32 @@ class MediaOutletController extends Controller
      */
     public function update(UpdateMediaOutletRequest $request, MediaOutlet $mediaOutlet, AuditService $audit): RedirectResponse
     {
-        $mediaOutlet->update($request->validated());
+        $data = $request->validated();
+        $organization = Organization::findOrFail($data['organization_id']);
+        $mediaOutlet->update([
+            ...$data,
+            'contact_email' => $organization->contact_email,
+            'contact_phone' => $organization->phone,
+        ]);
         $audit->record($request, 'MODIFICAR', 'MEDIOS', $mediaOutlet);
 
         return redirect()->route('admin.medios.show', $mediaOutlet)->with('success', 'Medio actualizado.');
+    }
+
+    public function toggleStatus(Request $request, MediaOutlet $mediaOutlet, AuditService $audit): RedirectResponse
+    {
+        Gate::authorize('update', $mediaOutlet);
+
+        $previousStatus = $mediaOutlet->status;
+        $mediaOutlet->update([
+            'status' => $previousStatus === 'ACTIVO' ? 'SUSPENDIDO' : 'ACTIVO',
+        ]);
+        $audit->record($request, 'CAMBIAR_ESTADO', 'MEDIOS', $mediaOutlet, [
+            'previous_status' => $previousStatus,
+            'new_status' => $mediaOutlet->status,
+        ]);
+
+        return back()->with('success', $mediaOutlet->status === 'ACTIVO' ? 'Medio activado.' : 'Medio suspendido.');
     }
 
     /**
@@ -98,5 +131,19 @@ class MediaOutletController extends Controller
         $audit->record($request, 'DESACTIVAR', 'MEDIOS', $mediaOutlet);
 
         return back()->with('success', 'Medio desactivado.');
+    }
+
+    private function uniquePublicIdentifier(string $name): string
+    {
+        $baseIdentifier = Str::slug($name) ?: 'medio';
+        $identifier = $baseIdentifier;
+        $suffix = 2;
+
+        while (MediaOutlet::withTrashed()->where('public_identifier', $identifier)->exists()) {
+            $identifier = $baseIdentifier.'-'.$suffix;
+            $suffix++;
+        }
+
+        return $identifier;
     }
 }
