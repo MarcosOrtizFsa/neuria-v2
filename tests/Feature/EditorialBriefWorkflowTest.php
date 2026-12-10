@@ -8,6 +8,7 @@ use App\Models\MediaOutlet;
 use App\Models\Role;
 use App\Models\User;
 use App\Models\WritingStyle;
+use App\Services\MediaCredentialService;
 use App\Services\OpenAIEditorialWritingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -93,8 +94,143 @@ class EditorialBriefWorkflowTest extends TestCase
         $response->assertRedirect(route('admin.redaccion.media.index', $brief));
         $this->assertSame('DISTRIBUIDA', $brief->fresh()->status);
         $this->assertSame(2, $brief->mediaCopies()->count());
+        $this->assertDatabaseHas('generated_drafts', ['media_outlet_id' => $firstMedia->id, 'origin' => 'REDACCION', 'status' => 'DISPONIBLE']);
+        $this->assertDatabaseHas('generated_drafts', ['media_outlet_id' => $secondMedia->id, 'origin' => 'REDACCION', 'status' => 'DISPONIBLE']);
         $this->assertDatabaseHas('editorial_brief_media', ['media_outlet_id' => $firstMedia->id, 'title' => 'Título humano', 'body' => 'Texto general revisado.']);
         $this->assertDatabaseHas('editorial_brief_media', ['media_outlet_id' => $secondMedia->id, 'title' => 'Título humano', 'body' => 'Texto general revisado.']);
+    }
+
+    public function test_media_credential_reads_only_its_redaction_content_through_api(): void
+    {
+        $root = $this->root();
+        $brief = EditorialBrief::factory()->for($root, 'requester')->create(['status' => 'COMPLETADA', 'body' => 'Texto general']);
+        $firstMedia = MediaOutlet::factory()->create(['name' => 'Medio Uno', 'status' => 'ACTIVO']);
+        $secondMedia = MediaOutlet::factory()->create(['name' => 'Medio Dos', 'status' => 'ACTIVO']);
+        $credential = app(MediaCredentialService::class)->create($firstMedia, $root, 'Sitio web', ['content:read']);
+
+        $this->actingAs($root)->put(route('admin.redaccion.update', $brief), [
+            'overline' => 'Panorama local',
+            'title' => 'Título para distribuir',
+            'summary' => 'Resumen revisado por la redacción.',
+            'body' => 'Contenido listo para el sitio cliente.',
+            'media_ids' => [$firstMedia->id, $secondMedia->id],
+        ])->assertRedirect(route('admin.redaccion.media.index', $brief));
+
+        $response = $this->withToken($credential['plain_text_token'])->getJson('/api/v1/contents');
+
+        $response->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.overline', 'Panorama local')
+            ->assertJsonPath('data.0.title', 'Título para distribuir')
+            ->assertJsonPath('data.0.channel_id', null)
+            ->assertJsonPath('data.0.metadata.origin', 'REDACCION')
+            ->assertJsonPath('data.0.metadata.editorial_reviewed_by_neuria', true)
+            ->assertJsonCount(0, 'data.0.sources');
+    }
+
+    public function test_personalized_copy_updates_api_content_and_incremental_changes(): void
+    {
+        $root = $this->root();
+        $brief = EditorialBrief::factory()->for($root, 'requester')->create(['status' => 'COMPLETADA', 'body' => 'Texto general']);
+        $media = MediaOutlet::factory()->create(['status' => 'ACTIVO']);
+        $credential = app(MediaCredentialService::class)->create($media, $root, 'Sitio web', ['content:read']);
+        $this->actingAs($root)->put(route('admin.redaccion.update', $brief), [
+            'title' => 'Título inicial',
+            'summary' => 'Resumen inicial',
+            'body' => 'Contenido inicial.',
+            'media_ids' => [$media->id],
+        ]);
+        $copy = $brief->mediaCopies()->firstOrFail();
+        $contentUuid = $copy->apiContent()->firstOrFail()->public_id;
+
+        $this->actingAs($root)->put(route('admin.redaccion.media.update', [$brief, $copy]), [
+            'overline' => 'Edición local',
+            'title' => 'Título personalizado',
+            'summary' => 'Resumen personalizado',
+            'body' => 'Texto personalizado para el medio.',
+            'assets' => [
+                ['type' => 'IMAGE', 'url' => 'https://cdn.example.com/portada.jpg', 'title' => 'Imagen principal', 'caption' => 'Epígrafe', 'is_active' => true],
+                ['type' => 'DOCUMENT', 'url' => 'https://cdn.example.com/informe.pdf', 'title' => 'Informe', 'is_active' => false],
+            ],
+        ])->assertRedirect(route('admin.redaccion.media.index', $brief));
+
+        $this->withToken($credential['plain_text_token'])->getJson('/api/v1/contents/'.$contentUuid)
+            ->assertOk()
+            ->assertJsonPath('data.title', 'Título personalizado')
+            ->assertJsonPath('data.body', 'Texto personalizado para el medio.')
+            ->assertJsonCount(1, 'data.assets')
+            ->assertJsonPath('data.assets.0.type', 'IMAGE')
+            ->assertJsonPath('data.assets.0.url', 'https://cdn.example.com/portada.jpg');
+        $this->withToken($credential['plain_text_token'])->getJson('/api/v1/changes')
+            ->assertOk()
+            ->assertJsonPath('data.0.type', 'CONTENT_AVAILABLE')
+            ->assertJsonPath('data.1.type', 'CONTENT_UPDATED');
+    }
+
+    public function test_redaction_controls_visibility_for_client_site(): void
+    {
+        $root = $this->root();
+        $brief = EditorialBrief::factory()->for($root, 'requester')->create(['status' => 'COMPLETADA', 'body' => 'Texto general']);
+        $media = MediaOutlet::factory()->create(['status' => 'ACTIVO']);
+        $credential = app(MediaCredentialService::class)->create($media, $root, 'Sitio web', ['content:read']);
+        $this->actingAs($root)->put(route('admin.redaccion.update', $brief), [
+            'title' => 'Contenido administrado',
+            'summary' => 'Resumen',
+            'body' => 'Contenido visible.',
+            'media_ids' => [$media->id],
+        ]);
+        $copy = $brief->mediaCopies()->firstOrFail();
+
+        $this->actingAs($root)->post(route('admin.redaccion.media.suspend', [$brief, $copy]))->assertRedirect();
+        $this->withToken($credential['plain_text_token'])->getJson('/api/v1/contents')->assertOk()->assertJsonCount(0, 'data');
+        $this->assertSame('SUSPENDIDO', $copy->apiContent()->firstOrFail()->status);
+
+        $this->actingAs($root)->post(route('admin.redaccion.media.reactivate', [$brief, $copy]))->assertRedirect();
+        $this->withToken($credential['plain_text_token'])->getJson('/api/v1/contents')->assertOk()->assertJsonCount(1, 'data');
+        $this->assertSame('DISPONIBLE', $copy->apiContent()->firstOrFail()->status);
+
+        $this->actingAs($root)->post(route('admin.redaccion.media.retire', [$brief, $copy]))->assertRedirect();
+        $this->withToken($credential['plain_text_token'])->getJson('/api/v1/contents')->assertOk()->assertJsonCount(0, 'data');
+        $this->assertSame('RETIRADO', $copy->apiContent()->firstOrFail()->status);
+    }
+
+    public function test_rejects_unsafe_asset_url_without_modifying_copy(): void
+    {
+        $root = $this->root();
+        $brief = EditorialBrief::factory()->for($root, 'requester')->create(['status' => 'DISTRIBUIDA']);
+        $copy = $brief->mediaCopies()->create(['media_outlet_id' => MediaOutlet::factory()->create()->id, 'title' => 'Original', 'summary' => 'Resumen', 'body' => 'Texto original']);
+
+        $response = $this->actingAs($root)->put(route('admin.redaccion.media.update', [$brief, $copy]), [
+            'title' => 'Alterado',
+            'summary' => 'Resumen',
+            'body' => 'Texto',
+            'assets' => [['type' => 'IMAGE', 'url' => 'javascript:alert(1)', 'is_active' => true]],
+        ]);
+
+        $response->assertSessionHasErrors('assets.0.url');
+        $this->assertSame('Original', $copy->fresh()->title);
+        $this->assertDatabaseCount('editorial_brief_media_assets', 0);
+    }
+
+    public function test_cannot_change_visibility_using_copy_from_another_brief(): void
+    {
+        $root = $this->root();
+        $firstBrief = EditorialBrief::factory()->for($root, 'requester')->create(['status' => 'COMPLETADA']);
+        $secondBrief = EditorialBrief::factory()->for($root, 'requester')->create(['status' => 'COMPLETADA']);
+        $media = MediaOutlet::factory()->create();
+        $this->actingAs($root)->put(route('admin.redaccion.update', $secondBrief), [
+            'title' => 'Contenido',
+            'summary' => 'Resumen',
+            'body' => 'Texto',
+            'media_ids' => [$media->id],
+        ]);
+        $foreignCopy = $secondBrief->mediaCopies()->firstOrFail();
+
+        $this->actingAs($root)
+            ->post(route('admin.redaccion.media.suspend', [$firstBrief, $foreignCopy]))
+            ->assertNotFound();
+
+        $this->assertSame('DISPONIBLE', $foreignCopy->apiContent()->firstOrFail()->status);
     }
 
     public function test_copy_can_be_personalized_without_modifying_other_media(): void

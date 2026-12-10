@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 
-#[Fillable(['public_id', 'news_request_destination_id', 'news_research_id', 'editorial_profile_version_id', 'title', 'summary', 'body', 'category', 'tags', 'source_references', 'editorial_warnings', 'status', 'model', 'generated_at', 'available_at', 'suspended_at', 'retired_at', 'technical_error'])]
+#[Fillable(['public_id', 'news_request_destination_id', 'news_research_id', 'editorial_brief_media_id', 'media_outlet_id', 'origin', 'overline', 'editorial_profile_version_id', 'title', 'summary', 'body', 'category', 'tags', 'source_references', 'editorial_warnings', 'status', 'model', 'generated_at', 'available_at', 'suspended_at', 'retired_at', 'technical_error'])]
 class GeneratedDraft extends Model
 {
     protected static function booted(): void
@@ -31,6 +31,16 @@ class GeneratedDraft extends Model
     public function research(): BelongsTo
     {
         return $this->belongsTo(NewsResearch::class, 'news_research_id');
+    }
+
+    public function editorialBriefMedia(): BelongsTo
+    {
+        return $this->belongsTo(EditorialBriefMedia::class);
+    }
+
+    public function mediaOutlet(): BelongsTo
+    {
+        return $this->belongsTo(MediaOutlet::class);
     }
 
     public function editorialProfileVersion(): BelongsTo

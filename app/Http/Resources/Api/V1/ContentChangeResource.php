@@ -23,10 +23,10 @@ class ContentChangeResource extends JsonResource
                     default => $this->draft->status,
                 },
                 'title' => $this->draft->title,
-                'channel' => [
+                'channel' => $this->mediaChannel ? [
                     'name' => $this->mediaChannel->name,
                     'type' => $this->mediaChannel->type,
-                ],
+                ] : null,
             ],
         ];
     }

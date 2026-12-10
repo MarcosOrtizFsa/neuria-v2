@@ -17,9 +17,15 @@ class ContentDistributionQuery
 
         return GeneratedDraft::query()
             ->where('status', 'DISPONIBLE')
-            ->whereHas('destination', function (Builder $query) use ($credential, $channelId): void {
-                $query->where('media_outlet_id', $credential->media_outlet_id)
-                    ->when($channelId, fn (Builder $channelQuery): Builder => $channelQuery->where('media_channel_id', $channelId));
+            ->where(function (Builder $query) use ($credential, $channelId): void {
+                $query->whereHas('destination', function (Builder $destination) use ($credential, $channelId): void {
+                    $destination->where('media_outlet_id', $credential->media_outlet_id)
+                        ->when($channelId, fn (Builder $channelQuery): Builder => $channelQuery->where('media_channel_id', $channelId));
+                });
+
+                if ($channelId === null) {
+                    $query->orWhere('media_outlet_id', $credential->media_outlet_id);
+                }
             })
             ->when($availableFrom, fn (Builder $query): Builder => $query->where('available_at', '>=', $availableFrom))
             ->when($publicId, fn (Builder $query): Builder => $query->where('public_id', $publicId))

@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 #[Fillable(['editorial_brief_id', 'media_outlet_id', 'overline', 'title', 'summary', 'body', 'status', 'personalized_at'])]
 class EditorialBriefMedia extends Model
@@ -27,5 +29,15 @@ class EditorialBriefMedia extends Model
     public function mediaOutlet(): BelongsTo
     {
         return $this->belongsTo(MediaOutlet::class);
+    }
+
+    public function apiContent(): HasOne
+    {
+        return $this->hasOne(GeneratedDraft::class);
+    }
+
+    public function assets(): HasMany
+    {
+        return $this->hasMany(EditorialBriefMediaAsset::class)->orderBy('sort_order')->orderBy('id');
     }
 }

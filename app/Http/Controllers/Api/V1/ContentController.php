@@ -25,7 +25,7 @@ class ContentController extends Controller
             throw ValidationException::withMessages(['cursor' => 'El cursor no corresponde a los filtros enviados.']);
         }
         $items = $contents->availableFor($credential, $data['channel_id'] ?? null, $cursor, $data['available_from'] ?? null, $data['id'] ?? null)
-            ->with(['destination.mediaChannel:id,name,type', 'research.sources', 'editorialProfileVersion:id,version'])
+            ->with(['destination.mediaChannel:id,name,type', 'research.sources', 'editorialProfileVersion:id,version', 'editorialBriefMedia.assets'])
             ->limit($limit + 1)->get();
         $hasMore = $items->count() > $limit;
         $items = $items->take($limit)->values();
@@ -46,7 +46,7 @@ class ContentController extends Controller
         /** @var MediaApiCredential $credential */
         $credential = $request->attributes->get('media_api_credential');
         $content = $contents->availableFor($credential, publicId: $publicId)
-            ->with(['destination.mediaChannel:id,name,type', 'research.sources', 'editorialProfileVersion:id,version'])->firstOrFail();
+            ->with(['destination.mediaChannel:id,name,type', 'research.sources', 'editorialProfileVersion:id,version', 'editorialBriefMedia.assets'])->firstOrFail();
 
         return response()->json(['data' => (new ContentResource($content))->resolve($request)])
             ->header('X-Records-Returned', '1');

@@ -113,10 +113,12 @@ class PhaseThreeTest extends TestCase
 
         $response = $this->actingAs($root)->post(route('admin.medios.credenciales.store', $media), [
             'name' => 'Portal de demostración',
-            'scopes' => ['content:read'],
+            'scopes' => ['requests:write'],
         ]);
 
-        $response->assertOk();
+        $response->assertOk()
+            ->assertSee($media->public_identifier)
+            ->assertSee('/api/v1/contents');
         $cacheControl = $response->headers->get('Cache-Control');
         $this->assertStringContainsString('no-store', $cacheControl);
         $this->assertStringContainsString('private', $cacheControl);
@@ -124,6 +126,7 @@ class PhaseThreeTest extends TestCase
         $this->assertArrayHasKey(1, $matches);
         $plainTextToken = html_entity_decode($matches[1]);
         $credential = $media->apiCredentials()->firstOrFail();
+        $this->assertSame(['content:read', 'requests:write'], $credential->scopes);
         $this->assertSame(hash('sha256', $plainTextToken), $credential->token_hash);
         $this->assertNotSame($plainTextToken, $credential->token_hash);
         $this->assertStringNotContainsString($plainTextToken, json_encode(AuditLog::firstOrFail()->toArray(), JSON_THROW_ON_ERROR));

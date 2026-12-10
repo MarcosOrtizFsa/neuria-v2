@@ -21,11 +21,16 @@ class ContentDistributionEventService
         }
 
         $draft->loadMissing('destination');
+        $mediaOutletId = $draft->media_outlet_id ?? $draft->destination?->media_outlet_id;
+        $mediaChannelId = $draft->destination?->media_channel_id;
+        if ($mediaOutletId === null) {
+            return;
+        }
         $draft->distributionEvents()->firstOrCreate(
             ['content_status_history_id' => $history->id],
             [
-                'media_outlet_id' => $draft->destination->media_outlet_id,
-                'media_channel_id' => $draft->destination->media_channel_id,
+                'media_outlet_id' => $mediaOutletId,
+                'media_channel_id' => $mediaChannelId,
                 'event_type' => $eventType,
                 'content_public_id' => $draft->public_id,
                 'occurred_at' => $history->created_at,

@@ -39,6 +39,8 @@ class GeneratedDraftPolicy
 
     private function owns(User $user, GeneratedDraft $draft): bool
     {
-        return $user->organization_id !== null && $user->organization_id === $draft->destination?->mediaOutlet?->organization_id;
+        $organizationId = $draft->mediaOutlet?->organization_id ?? $draft->destination?->mediaOutlet?->organization_id;
+
+        return $user->organization_id !== null && $user->organization_id === $organizationId;
     }
 }

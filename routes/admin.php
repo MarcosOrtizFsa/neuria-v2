@@ -12,6 +12,7 @@ use App\Http\Controllers\Admin\ContentAvailabilityController;
 use App\Http\Controllers\Admin\ContentController;
 use App\Http\Controllers\Admin\EditorialBriefController;
 use App\Http\Controllers\Admin\EditorialBriefMediaController;
+use App\Http\Controllers\Admin\EditorialBriefMediaVisibilityController;
 use App\Http\Controllers\Admin\EditorialProfileController;
 use App\Http\Controllers\Admin\EditorialProfileReportController;
 use App\Http\Controllers\Admin\EditorialSourceController;
@@ -65,6 +66,9 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
         Route::get('{editorialBrief}/medios', [EditorialBriefMediaController::class, 'index'])->name('media.index');
         Route::get('{editorialBrief}/medios/{editorialBriefMedia}/editar', [EditorialBriefMediaController::class, 'edit'])->name('media.edit')->middleware('permission:REDACCION.MODIFICAR');
         Route::put('{editorialBrief}/medios/{editorialBriefMedia}', [EditorialBriefMediaController::class, 'update'])->name('media.update')->middleware('permission:REDACCION.MODIFICAR');
+        Route::post('{editorialBrief}/medios/{editorialBriefMedia}/suspender', [EditorialBriefMediaVisibilityController::class, 'suspend'])->name('media.suspend')->middleware('permission:REDACCION.MODIFICAR');
+        Route::post('{editorialBrief}/medios/{editorialBriefMedia}/reactivar', [EditorialBriefMediaVisibilityController::class, 'reactivate'])->name('media.reactivate')->middleware('permission:REDACCION.MODIFICAR');
+        Route::post('{editorialBrief}/medios/{editorialBriefMedia}/retirar', [EditorialBriefMediaVisibilityController::class, 'retire'])->name('media.retire')->middleware('permission:REDACCION.MODIFICAR');
     });
     Route::get('contenidos', [ContentController::class, 'index'])->name('contenidos.index');
     Route::get('contenidos/{content}', [ContentController::class, 'show'])->name('contenidos.show');

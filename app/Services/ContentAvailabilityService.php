@@ -14,8 +14,22 @@ class ContentAvailabilityService
     /** @return list<string> */
     public function validationErrors(GeneratedDraft $draft): array
     {
-        $draft->loadMissing(['destination.mediaOutlet', 'destination.mediaChannel', 'research.newsRequest', 'research.sources', 'editorialProfileVersion']);
+        $draft->loadMissing(['destination.mediaOutlet', 'destination.mediaChannel', 'research.newsRequest', 'research.sources', 'editorialProfileVersion', 'editorialBriefMedia', 'mediaOutlet']);
         $errors = [];
+
+        if ($draft->origin === 'REDACCION') {
+            if (! $draft->editorialBriefMedia || $draft->editorialBriefMedia->media_outlet_id !== $draft->media_outlet_id || ! $draft->mediaOutlet) {
+                $errors[] = 'La asociación entre la copia de Redacción y el medio no es válida.';
+            }
+            if (blank($draft->title) || blank($draft->body) || blank($draft->summary)) {
+                $errors[] = 'Faltan campos obligatorios del contenido.';
+            }
+            if (! is_array($draft->tags) || ! is_array($draft->source_references) || ! is_array($draft->editorial_warnings)) {
+                $errors[] = 'La estructura de metadatos no es válida.';
+            }
+
+            return $errors;
+        }
 
         if (! $draft->destination || $draft->destination->media_outlet_id !== $draft->destination->mediaChannel?->media_outlet_id) {
             $errors[] = 'La asociación entre medio y canal no es válida.';

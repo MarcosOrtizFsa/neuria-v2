@@ -10,6 +10,7 @@ use App\Models\EditorialBrief;
 use App\Models\MediaOutlet;
 use App\Models\WritingStyle;
 use App\Services\AuditService;
+use App\Services\EditorialBriefPublicationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -79,11 +80,11 @@ class EditorialBriefController extends Controller
     /**
      * Update the specified resource in storage.
      */
-    public function update(UpdateEditorialBriefResultRequest $request, EditorialBrief $editorialBrief, AuditService $audit): RedirectResponse
+    public function update(UpdateEditorialBriefResultRequest $request, EditorialBrief $editorialBrief, AuditService $audit, EditorialBriefPublicationService $publications): RedirectResponse
     {
         abort_unless($editorialBrief->status === 'COMPLETADA' || $editorialBrief->status === 'DISTRIBUIDA', 409);
         $data = $request->validated();
-        DB::transaction(function () use ($editorialBrief, $data): void {
+        DB::transaction(function () use ($editorialBrief, $data, $request, $publications): void {
             $editorialBrief->update([
                 'overline' => $data['overline'] ?? null,
                 'title' => $data['title'],
@@ -92,10 +93,11 @@ class EditorialBriefController extends Controller
                 'status' => 'DISTRIBUIDA',
             ]);
             foreach ($data['media_ids'] as $mediaOutletId) {
-                $editorialBrief->mediaCopies()->firstOrCreate(
+                $copy = $editorialBrief->mediaCopies()->firstOrCreate(
                     ['media_outlet_id' => $mediaOutletId],
                     ['overline' => $data['overline'] ?? null, 'title' => $data['title'], 'summary' => $data['summary'], 'body' => strip_tags($data['body']), 'status' => 'BORRADOR'],
                 );
+                $publications->publish($copy, $request->user());
             }
         });
         $audit->record($request, 'DISTRIBUIR_BAJADA_REDACCION', 'REDACCION', $editorialBrief, ['media_ids' => $data['media_ids']]);

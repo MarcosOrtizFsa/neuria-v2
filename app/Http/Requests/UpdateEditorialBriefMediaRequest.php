@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class UpdateEditorialBriefMediaRequest extends FormRequest
 {
@@ -27,6 +28,12 @@ class UpdateEditorialBriefMediaRequest extends FormRequest
             'title' => ['required', 'string', 'max:255'],
             'summary' => ['required', 'string', 'max:3000'],
             'body' => ['required', 'string', 'max:100000'],
+            'assets' => ['nullable', 'array', 'max:20'],
+            'assets.*.type' => ['required', Rule::in(['IMAGE', 'AUDIO', 'VIDEO', 'DOCUMENT'])],
+            'assets.*.url' => ['required', 'url:http,https', 'max:2048'],
+            'assets.*.title' => ['nullable', 'string', 'max:255'],
+            'assets.*.caption' => ['nullable', 'string', 'max:2000'],
+            'assets.*.is_active' => ['nullable', 'boolean'],
         ];
     }
 }
